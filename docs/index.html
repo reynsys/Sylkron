@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sylkron watch face demo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Share+Tech+Mono&display=swap">
+<style>
+/* Layout: watch rendered 1:1 at 410x502 on a dark bench, controls + spec beside it (stacks on phones) */
+:root {
+  --bench: #07090c;
+  --panel: #0d1117;
+  --line: #1b232d;
+  --ink: #dfe7ef;
+  --ink-dim: #7d8a99;
+  --hud: #21e6ff;
+  --display: "Rajdhani", "Arial Narrow", system-ui, sans-serif;
+  --mono: "Share Tech Mono", ui-monospace, Menlo, monospace;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bench); color: var(--ink); font-family: var(--display); font-size: 16px; line-height: 1.5;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 2rem 4rem;
+}
+.wrap { max-width: 1100px; margin: 0 auto; display: flex; flex-direction: column; gap: 2rem; }
+header { display: flex; flex-direction: column; gap: .4rem; }
+.eyebrow { font-family: var(--mono); font-size: .78rem; letter-spacing: .14em; text-transform: uppercase; color: var(--hud); }
+h1 { margin: 0; font-weight: 700; font-size: clamp(2rem, 5vw, 3rem); line-height: 1; letter-spacing: .02em; }
+h2 { margin: 0; font-weight: 600; font-size: 1.3rem; letter-spacing: .04em; text-transform: uppercase; }
+p { margin: 0; }
+.dim { color: var(--ink-dim); }
+
+.stage { display: grid; grid-template-columns: minmax(0, auto) minmax(0, 1fr); gap: 2.5rem; align-items: start; }
+@media (max-width: 860px) { .stage { grid-template-columns: minmax(0, 1fr); } }
+
+.watch-col { display: flex; flex-direction: column; align-items: center; gap: .8rem; }
+.watch {
+  /* case around the 410x502 panel */
+  padding: 22px; border-radius: 118px; background: linear-gradient(160deg, #1d2229, #0b0d10 60%);
+  box-shadow: 0 0 0 1px #2a313a, 0 30px 60px rgba(0,0,0,.6);
+  max-width: 100%;
+}
+.watch svg { display: block; width: 410px; max-width: 100%; height: auto; border-radius: 96px; background: #000; }
+.res { font-family: var(--mono); font-size: .75rem; color: var(--ink-dim); letter-spacing: .1em; }
+
+.side { display: flex; flex-direction: column; gap: 1.6rem; min-width: 0; }
+.ctrl { display: flex; flex-direction: column; gap: .6rem; }
+.ctrl .label { font-family: var(--mono); font-size: .75rem; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-dim); }
+.btns { display: flex; flex-wrap: wrap; gap: .5rem; }
+button {
+  font: 600 .95rem var(--display); letter-spacing: .06em; text-transform: uppercase;
+  color: var(--ink); background: var(--panel); border: 1px solid var(--line);
+  padding: .45rem .9rem; cursor: pointer;
+  clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
+}
+button:hover { border-color: var(--hud); }
+button[aria-pressed="true"] { background: color-mix(in srgb, var(--hud) 18%, var(--panel)); border-color: var(--hud); color: #fff; }
+button:focus-visible { outline: 2px solid var(--hud); outline-offset: 2px; }
+.swatch { display: inline-block; width: .7rem; height: .7rem; margin-right: .45rem; vertical-align: -1px; }
+
+.legend { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .5rem 1rem; font-size: .98rem; }
+.legend dt { font-family: var(--mono); font-size: .8rem; color: var(--hud); padding-top: .2rem; white-space: nowrap; }
+.legend dd { margin: 0; color: var(--ink); }
+.legend dd span { color: var(--ink-dim); }
+.note { border-left: 2px solid var(--hud); padding: .2rem 0 .2rem 1rem; color: var(--ink-dim); max-width: 62ch; }
+@media (prefers-reduced-motion: reduce) { #scan { display: none; } }
+</style>
+
+<div class="wrap">
+  <header>
+    <span class="eyebrow">Demo · Waveshare ESP32-S3-Touch-AMOLED-2.06 · 410 × 502 px</span>
+    <h1>Sylkron</h1>
+    <p class="dim">The Sylkron watch face, drawn in your browser at the watch's real pixel size. Change the colour theme and the state of the watch with the buttons. The values are examples; the time is yours.</p>
+  </header>
+
+  <div class="stage">
+    <div class="watch-col">
+      <div class="watch"><svg id="face" viewBox="0 0 410 502" role="img" aria-label="Sylkron watch face demo"></svg></div>
+      <span class="res">1 : 1 · ACTUAL SIZE ON A DESKTOP SCREEN</span>
+    </div>
+
+    <div class="side">
+      <div class="ctrl">
+        <span class="label">Colour theme</span>
+        <div class="btns" id="themes"></div>
+      </div>
+      <div class="ctrl">
+        <span class="label">Watch state</span>
+        <div class="btns" id="states"></div>
+      </div>
+
+      <div class="ctrl">
+        <h2>What's on the face</h2>
+        <dl class="legend">
+          <dt>CENTRE</dt><dd>Hours, minutes and seconds. The small box above takes turns showing temperature, battery voltage and tilt.</dd>
+          <dt>TICK RING</dt><dd>60 ticks that light up one by one as the seconds pass.</dd>
+          <dt>LEFT ARC</dt><dd>Battery level in 20 segments. Green on the charger, red at 15% and below.</dd>
+          <dt>RIGHT ARC</dt><dd>Steps towards today's goal.</dd>
+          <dt>CORNERS</dt><dd>Messages, weather, battery and steps. On the watch, tap one to open it.</dd>
+          <dt>BOTTOM ROW</dt><dd>Bluetooth, WiFi and alarm. The colour shows how each one is doing.</dd>
+        </dl>
+      </div>
+
+      <p class="note">Black background on purpose: on an AMOLED screen black pixels are switched off, so a HUD face with thin lit lines uses far less battery than a filled one.</p>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const NS = "http://www.w3.org/2000/svg";
+  const svg = document.getElementById("face");
+  const W = 410, H = 502, CX = 205, CY = 240;
+
+  const THEMES = {
+    neon:   { name: "Neon",   hud: "#22e5c8", hud2: "#14907e", dim: "#0b3a33", low: "#ff3b3b", txt: "#eafffb", acc: "#ff9a2e" },
+    arc:    { name: "Arc",    hud: "#21e6ff", hud2: "#0e7f93", dim: "#0c3a44", low: "#ff3b3b", txt: "#e9fbff", acc: "#21e6ff" },
+    ember:  { name: "Ember",  hud: "#ff8a1f", hud2: "#9c4f0c", dim: "#3d2208", low: "#ff3b3b", txt: "#fff3e6", acc: "#ff8a1f" },
+    vector: { name: "Vector", hud: "#39ff9e", hud2: "#168a52", dim: "#0b3a24", low: "#ff3b3b", txt: "#ecfff5", acc: "#39ff9e" },
+    ghost:  { name: "Ghost",  hud: "#c9d6e3", hud2: "#6c7a89", dim: "#232a33", low: "#ff3b3b", txt: "#ffffff", acc: "#c9d6e3" },
+  };
+  // Tabler Icons (MIT), as outlines on a 1000-unit grid
+  const ICONS = {"msg": "M594 399Q614 393 621 376Q628 358 621 340Q614 323 594 318L583 317H333Q319 318 308 326Q297 334 293 348Q288 368 300 384Q313 399 333 400H583ZM677 565Q699 559 706 540Q713 520 702 502Q691 485 667 483H333Q316 484 304 496Q292 508 292 525Q292 542 304 554Q316 566 333 567H667ZM553 108 355 -11Q332 -22 312 -11Q293 0 292 25V108H279Q255 108 244 109Q224 110 208 114Q153 127 119 172Q85 217 83 275V608Q84 643 97 674Q110 705 134 728Q182 773 250 775H750Q784 774 812 763Q859 745 887 702Q915 660 917 608V275Q915 219 884 175Q860 144 825 126Q790 109 750 108ZM375 99 520 186 531 190 542 192H749Q785 193 808 216Q832 240 833 276V607Q832 650 801 674Q780 691 749 692H251Q228 691 209 680Q190 670 178 651Q167 632 167 607V276Q167 257 173 243Q182 222 199 209Q220 193 251 192H333Q358 190 369 171Q374 163 375 150Z", "cloud": "M246 563Q263 605 284 631Q338 697 422 721Q502 745 583 722Q666 699 721 634Q748 603 762 564Q777 524 777 482Q816 479 842 468Q888 449 918 410Q949 370 956 321Q964 272 945 225Q920 164 862 131Q823 109 772 108H277L254 110Q218 113 184 128Q150 142 122 165Q98 185 80 211Q63 237 53 266Q35 322 46 377Q56 432 91 476Q126 520 179 544Q206 557 246 563ZM482 649Q438 644 400 622Q361 600 338 563Q329 548 323 531L320 521Q315 502 307 494Q299 487 287 483Q280 482 266 481Q251 480 244 478Q221 473 200 462Q152 435 134 385Q117 337 134 289Q152 239 200 212Q233 193 280 192H771Q813 193 840 218Q870 244 874 282Q878 321 857 354Q836 386 798 396Q783 399 755 399Q739 398 731 399Q714 400 703 410Q692 419 691 432Q689 439 692 456L693 467Q696 492 690 518Q679 561 646 594Q614 624 570 638Q527 653 482 649Z", "bolt": "M417 275H208Q182 277 172 298Q161 319 175 341L508 800Q522 817 542 817Q559 816 571 804Q583 792 583 775V525H792Q809 524 820 514Q831 503 833 488Q835 473 825 459L492 1Q481 -12 466 -16Q450 -19 436 -11Q423 -3 418 14L417 25ZM500 153 710 442H542Q524 443 512 454Q501 465 500 483V647L290 358H458Q476 357 488 346Q499 335 500 317Z", "chg": "M344 649Q361 644 369 629Q377 614 373 598Q369 581 354 572Q346 567 333 567H252Q232 566 220 554Q209 543 208 523V277Q209 257 221 246Q230 236 244 234Q253 232 272 233Q293 234 303 231Q319 227 328 212L332 202Q336 186 328 171Q317 152 292 150H250Q230 151 214 155Q175 167 150 200Q126 234 125 275V525Q127 578 162 613Q197 648 250 650H333ZM833 521Q873 504 875 462V338Q873 296 833 279Q832 224 798 188Q763 152 708 150H625Q600 152 589 171Q583 180 583 192Q583 203 589 212Q600 232 625 233H707Q719 234 727 238Q741 245 746 259Q749 268 750 287Q751 312 757 323Q766 343 792 355V445Q752 463 750 504V512Q749 530 747 538Q744 551 733 559Q724 565 711 567Q703 568 686 567Q665 566 655 569Q639 573 631 588L626 598Q622 614 631 629Q642 648 667 650H708Q763 648 798 612Q832 576 833 521ZM484 442H542Q556 441 566 433Q577 425 582 412Q586 398 579 381L496 215Q483 193 462 192Q441 191 427 206Q413 222 418 242L421 252L474 358H417Q403 359 392 367Q381 375 376 388Q372 402 379 419L463 585Q475 607 496 608Q518 609 532 594Q545 578 541 558L537 548Z", "walk": "M558 568 647 478 763 440Q782 432 789 413Q796 394 785 377Q777 365 764 361Q751 357 737 360L612 402Q603 406 596 412L528 480L503 331L613 221L621 210L704 44Q712 25 704 6Q695 -12 675 -16Q661 -19 649 -12Q637 -6 629 6L549 167L429 287Q415 303 417 324L448 511L359 489L285 377Q274 363 258 360Q241 356 226 366Q212 375 210 392Q207 408 215 423L299 548L305 556Q312 562 323 565L458 599Q423 632 418 676Q413 716 434 753Q454 790 491 806Q532 825 578 811Q615 801 641 768Q661 742 666 708Q670 674 657 644Q644 613 618 593Q592 573 558 568ZM535 733Q516 730 508 716Q499 702 502 685Q504 668 516 658Q529 648 548 651Q567 654 576 668Q585 682 582 698Q579 715 566 726Q554 736 535 733ZM432 230Q451 223 456 204Q461 184 450 167L325 0Q314 -13 298 -16Q281 -19 267 -8Q253 2 251 18Q249 35 258 50L383 217Q393 228 406 232Q419 236 432 230Z", "bt": "M433 400 266 534Q253 546 250 562Q248 579 259 592Q270 606 286 608Q303 609 318 599L458 487V733Q460 752 473 764Q486 777 505 775Q515 774 526 766L734 599Q750 585 750 566Q750 548 734 534L567 400L734 266Q750 252 750 234Q750 215 734 201L526 34Q515 26 505 25Q486 23 473 36Q460 48 458 67V313L318 201Q303 191 286 192Q270 194 259 208Q248 221 250 238Q253 254 266 266ZM542 153 642 233 542 313ZM542 487 642 567 542 647Z", "btc": "M567 400 734 266Q750 252 750 234Q750 215 734 201L526 34Q515 26 505 25Q486 23 473 36Q460 48 458 67V313L318 201Q303 191 286 192Q270 194 259 208Q248 221 250 238Q253 254 266 266L433 400L266 534Q253 546 250 562Q248 579 259 592Q270 606 286 608Q303 609 318 599L458 487V733Q460 752 473 764Q486 777 505 775Q515 774 526 766L734 599Q750 585 750 566Q750 548 734 534ZM542 153 642 233 542 313ZM542 487 642 567 542 647ZM802 440Q817 436 826 424Q834 411 833 396Q832 381 821 370Q810 360 792 358H750Q731 360 721 371Q713 378 710 389Q707 400 710 411Q713 425 724 433Q735 441 750 442H792ZM219 440Q234 436 242 424Q251 411 250 396Q249 381 238 370Q227 360 208 358H167Q148 360 137 371Q129 378 126 389Q124 400 126 411Q130 425 141 433Q152 441 167 442H208Z", "btoff": "M682 159 526 34 516 28Q495 19 478 32Q460 44 458 67V313L318 201Q301 189 282 194Q262 198 254 217Q248 230 252 243Q255 256 266 266L438 403L96 746Q82 761 84 781Q86 801 104 811Q117 818 130 816Q143 814 154 804L904 54Q915 43 916 28Q917 13 909 1Q901 -11 886 -15Q875 -18 865 -16Q855 -13 846 -4ZM542 153 623 218 542 299ZM642 567 542 647V567Q541 551 532 540Q522 528 508 525Q493 522 479 531Q470 536 464 545Q459 554 458 567V733Q459 749 468 760Q478 772 494 774Q510 777 526 766L734 599Q752 583 750 561Q748 546 734 534L619 442Q608 434 599 433Q582 430 568 441Q551 453 551 473Q551 493 567 507Z", "wifi": "M511 190Q528 186 536 170Q545 155 540 139Q535 123 520 114Q506 105 490 110Q473 114 464 130Q455 145 460 161Q465 177 480 186Q494 195 511 190ZM524 357Q558 353 590 338Q621 323 645 299Q656 288 658 274Q661 259 654 246Q647 234 632 228Q617 223 603 229Q595 233 581 245Q568 255 562 259Q526 279 484 274Q460 271 438 259Q432 255 420 244Q408 234 401 230Q385 223 368 228Q352 234 345 249Q335 269 345 286Q352 298 372 314Q406 342 450 352Q486 361 524 357ZM531 524Q588 519 642 497Q695 475 739 439L740 438Q763 419 771 407Q784 387 773 367Q765 351 748 346Q732 341 717 349Q710 352 693 368L687 374L667 389Q620 422 563 434Q506 447 449 437Q386 426 333 389L313 374L303 365Q288 351 280 348Q267 341 252 346L242 351Q233 357 227 367Q217 387 228 405Q235 416 256 435L284 456Q337 494 401 512Q465 529 531 524ZM521 691Q695 681 821 587L860 555Q883 536 890 525Q902 505 892 484Q884 469 868 464Q851 459 836 467Q827 472 810 488L799 498L771 520Q695 576 602 597Q509 618 417 601Q357 590 302 564Q248 538 202 498L191 488Q172 470 161 465Q143 457 124 468Q115 474 110 484Q99 505 111 524Q118 536 141 555L182 589Q247 635 322 662Q398 688 479 691Q504 692 521 691Z", "alarm": "M542 400H583L594 399Q611 394 619 379Q627 364 623 348Q619 331 604 322Q596 317 583 317H500Q487 317 479 322Q460 333 458 358V483Q460 508 479 519Q489 525 500 525Q511 525 521 519Q540 508 542 483ZM527 691Q575 687 620 669Q665 651 704 622Q768 572 804 496Q844 409 830 315Q818 224 760 151Q701 77 612 44Q547 21 473 26Q425 30 380 48Q335 65 296 95Q232 144 196 221Q156 308 169 402Q182 493 239 565Q298 640 388 672Q453 696 527 691ZM478 607Q437 604 399 587Q361 570 331 542Q285 500 264 441Q242 379 254 315Q265 255 303 206Q341 156 397 131Q456 104 522 109Q563 113 601 130Q639 147 669 175Q715 217 736 275Q758 338 746 401Q735 462 697 511Q659 560 603 586Q544 613 478 607ZM723 772 733 767 847 684 855 676Q866 663 864 646Q862 628 849 618Q838 609 824 608Q811 608 798 616L684 700Q674 708 670 716Q663 732 670 748Q676 764 692 772Q707 779 723 772ZM298 775Q318 771 328 753Q338 735 330 716Q326 708 316 700L202 616Q189 608 176 608Q162 609 151 618Q135 631 136 651Q137 671 153 684L267 767Q283 777 298 774Z"};
+  const GREEN = "#39ff7a";
+  const STATES = {
+    normal:   { name: "Normal",      batt: 84, charging: false, steps: 6482,  notif: 0, link: true,  wifi: true },
+    message:  { name: "Messages",    batt: 71, charging: false, steps: 6482,  notif: 3, link: true,  wifi: true },
+    charging: { name: "Charging",    batt: 47, charging: true,  steps: 6482,  notif: 0, link: true,  wifi: true },
+    goal:     { name: "Goal reached", batt: 52, charging: false, steps: 11240, notif: 0, link: true,  wifi: true },
+    low:      { name: "Low battery", batt: 9,  charging: false, steps: 6482,  notif: 0, link: false, wifi: false },
+  };
+  let theme = "neon", state = "normal";
+  try { theme = localStorage.getItem("sylkron-theme") || theme; } catch (e) {}
+  if (!THEMES[theme]) theme = "neon";
+
+  const el = (tag, attrs, parent) => {
+    const n = document.createElementNS(NS, tag);
+    for (const k in attrs) n.setAttribute(k, attrs[k]);
+    (parent || svg).appendChild(n);
+    return n;
+  };
+  const pt = (r, a) => { const t = (a - 90) * Math.PI / 180; return [CX + r * Math.cos(t), CY + r * Math.sin(t)]; };
+  const arcPath = (r, a0, a1) => {
+    const [x0, y0] = pt(r, a0), [x1, y1] = pt(r, a1);
+    const large = Math.abs(a1 - a0) > 180 ? 1 : 0, sweep = a1 > a0 ? 1 : 0;
+    return `M${x0.toFixed(2)} ${y0.toFixed(2)} A${r} ${r} 0 ${large} ${sweep} ${x1.toFixed(2)} ${y1.toFixed(2)}`;
+  };
+
+  // Static layer refs, rebuilt on theme/state change
+  let secTicks = [], timeTxt, secTxt, dateTxt, battSegs = [], stepSegs = [], battLbl, stepLbl, battIcon, tagTxt, sensTxt, scan, scanSegs = [];
+
+  function build() {
+    const T = THEMES[theme], S = STATES[state];
+    svg.innerHTML = "";
+    svg.style.setProperty("--hud", T.hud);
+    document.documentElement.style.setProperty("--hud", T.hud);
+
+    el("rect", { x: 0, y: 0, width: W, height: H, fill: "#000" });
+
+    // Corner frame brackets following the rounded screen
+    const fr = el("g", { fill: "none", stroke: T.hud2, "stroke-width": 2, "stroke-linecap": "square" });
+    const R = 84, i = 10;
+    el("path", { d: `M${i} ${i + R + 40} V${i + R} A${R} ${R} 0 0 1 ${i + R} ${i} H${i + R + 40}` }, fr);
+    el("path", { d: `M${W - i - R - 40} ${i} H${W - i - R} A${R} ${R} 0 0 1 ${W - i} ${i + R} V${i + R + 40}` }, fr);
+    el("path", { d: `M${i} ${H - i - R - 40} V${H - i - R} A${R} ${R} 0 0 0 ${i + R} ${H - i} H${i + R + 40}` }, fr);
+    el("path", { d: `M${W - i - R - 40} ${H - i} H${W - i - R} A${R} ${R} 0 0 0 ${W - i} ${H - i - R} V${H - i - R - 40}` }, fr);
+    // side rails with notches
+    for (const x of [i, W - i]) {
+      el("line", { x1: x, y1: 200, x2: x, y2: 300, stroke: T.dim, "stroke-width": 2 });
+      for (let y = 210; y <= 290; y += 20) el("line", { x1: x, y1: y, x2: x + (x < CX ? 6 : -6), y2: y, stroke: T.hud2, "stroke-width": 1.5 });
+    }
+
+    // Top date bracket
+    dateTxt = el("text", { x: CX, y: 51, "text-anchor": "middle", fill: T.txt, "font-family": "Share Tech Mono, monospace", "font-size": 22, "letter-spacing": 1 });
+    el("path", { d: `M108 28 h-10 v30 h10 M302 28 h10 v30 h-10`, fill: "none", stroke: T.hud, "stroke-width": 1.5 });
+
+    // the light that glides to and fro under the date
+    scanSegs = [];
+    for (let k = 0; k < 11; k++) scanSegs.push(el("rect", { x: 152 + k * 10, y: 66, width: 6, height: 4, fill: T.dim }));
+
+    // Outer segmented arcs: battery (left) and steps (right)
+    const RA = 180, N = 20, SPAN = 140, GAP = 1.6;
+    const segStep = SPAN / N;
+    battSegs = []; stepSegs = [];
+    for (let k = 0; k < N; k++) {
+      // battery fills from bottom-left (200deg) upward to 340deg
+      const a0 = 200 + k * segStep + GAP / 2, a1 = 200 + (k + 1) * segStep - GAP / 2;
+      battSegs.push(el("path", { d: arcPath(RA, a0, a1), fill: "none", "stroke-width": 11 }));
+      // steps fill from bottom-right (160deg) upward to 20deg
+      const b0 = 160 - k * segStep - GAP / 2, b1 = 160 - (k + 1) * segStep + GAP / 2;
+      stepSegs.push(el("path", { d: arcPath(RA, b1, b0), fill: "none", "stroke-width": 11 }));
+    }
+    // thin guide rails just inside the arcs
+    el("path", { d: arcPath(RA - 11, 200, 340), fill: "none", stroke: T.dim, "stroke-width": 1 });
+    el("path", { d: arcPath(RA - 11, 20, 160), fill: "none", stroke: T.dim, "stroke-width": 1 });
+    // arc end caps (little ticks at both ends)
+    for (const a of [200, 340, 20, 160]) {
+      const [x0, y0] = pt(RA - 16, a), [x1, y1] = pt(RA + 8, a);
+      el("line", { x1: x0, y1: y0, x2: x1, y2: y1, stroke: T.hud, "stroke-width": 2 });
+    }
+    // four corners and the name
+    const label = (x, y, size, col, txt, extra) => {
+      const t = el("text", Object.assign({ x, y, "text-anchor": "middle", "font-family": "Rajdhani, sans-serif", "font-weight": 600, "font-size": size, fill: col }, extra || {}));
+      if (txt !== undefined) t.textContent = txt;
+      return t;
+    };
+    const icon = (name, x, y, col) => el("path", { d: ICONS[name], fill: col, transform: `translate(${x - 14} ${y + 11.2}) scale(.028 -.028)` });
+    icon("msg", 60, 62, S.notif ? T.acc : T.hud2); label(60, 97, 20, S.notif ? T.acc : T.hud2, S.notif);
+    icon("cloud", 350, 62, T.hud); label(350, 97, 20, T.txt, "8°");
+    const bCol = S.charging ? GREEN : S.batt <= 15 ? T.low : T.acc;
+    icon(S.charging ? "chg" : "bolt", 66, 402, bCol);
+    battLbl = label(66, 446, 28, bCol);
+    icon("walk", 344, 402, T.hud);
+    stepLbl = label(344, 446, 28, T.txt);
+    label(CX, 430, 20, T.hud, "SYLKRON", { "letter-spacing": 4 });
+
+    // Tick ring (seconds)
+    secTicks = [];
+    for (let s = 0; s < 60; s++) {
+      const a = s * 6, long = s % 5 === 0;
+      const [x0, y0] = pt(long ? 146 : 152, a), [x1, y1] = pt(160, a);
+      secTicks.push(el("line", { x1: x0, y1: y0, x2: x1, y2: y1, "stroke-width": long ? 2.5 : 1.5 }));
+    }
+    // inner rings
+    el("circle", { cx: CX, cy: CY, r: 138, fill: "none", stroke: T.hud2, "stroke-width": 1 });
+    // cardinal notches on inner ring
+    for (const a of [0, 90, 180, 270]) {
+      const [x0, y0] = pt(132, a), [x1, y1] = pt(144, a);
+      el("line", { x1: x0, y1: y0, x2: x1, y2: y1, stroke: T.hud, "stroke-width": 3 });
+    }
+    // rotating dashed scanner ring (ambient)
+    scan = el("g", { id: "scan" });
+    el("circle", { cx: CX, cy: CY, r: 124, fill: "none", stroke: T.hud2, "stroke-width": 1.5, "stroke-dasharray": "4.3 15.2" });
+    el("path", { d: arcPath(129, -20, 40), fill: "none", stroke: T.acc, "stroke-width": 3 }, scan);
+    el("path", { d: arcPath(129, 160, 220), fill: "none", stroke: T.acc, "stroke-width": 3 }, scan);
+
+    // Centre readout
+    el("path", { d: "M132 152 H278 M132 180 H278 M182 156 V176", fill: "none", stroke: T.hud2, "stroke-width": 1 });
+    el("path", { d: "M140 150 h-12 v32 h12 M270 150 h12 v32 h-12", fill: "none", stroke: T.hud, "stroke-width": 2 });
+    tagTxt = el("text", { x: 157, y: 171, "text-anchor": "middle", "font-family": "Share Tech Mono, monospace", "font-size": 12, fill: T.hud, "letter-spacing": 2 });
+    sensTxt = el("text", { x: 230, y: 173, "text-anchor": "middle", "font-family": "Share Tech Mono, monospace", "font-size": 17, fill: T.txt });
+    timeTxt = el("text", { x: CX, y: 270, "text-anchor": "middle", "font-family": "Rajdhani, sans-serif", "font-weight": 700, "font-size": 104, fill: T.txt, "letter-spacing": 1 });
+    el("line", { x1: 150, y1: 288, x2: 260, y2: 288, stroke: T.hud2, "stroke-width": 1 });
+    secTxt = el("text", { x: CX, y: 316, "text-anchor": "middle", "font-family": "Share Tech Mono, monospace", "font-size": 22, fill: T.acc });
+    el("path", { d: `M178 298 h-6 v24 h6 M232 298 h6 v24 h-6`, fill: "none", stroke: T.acc, "stroke-width": 1.5 });
+
+    // bottom row: Bluetooth | WiFi | alarm
+    icon(S.link ? "btc" : "bt", 141, 474, S.link ? T.hud : T.low);
+    icon("wifi", CX, 474, S.wifi ? T.hud : T.low);
+    icon("alarm", 269, 474, T.hud);
+    el("path", { d: "M173 454 V486 M237 454 V486", stroke: T.hud2, "stroke-width": 1 });
+    paintGauges();
+    tick();
+  }
+
+  function paintGauges() {
+    const T = THEMES[theme], S = STATES[state];
+    const lit = Math.round(S.batt / 5);
+    const bCol = S.charging ? GREEN : (S.batt <= 15 ? T.low : T.acc);
+    battSegs.forEach((p, k) => {
+      p.setAttribute("stroke", k < lit ? bCol : T.dim);
+    });
+    const goal = 8000, sLit = Math.min(20, Math.round(S.steps / goal * 20));
+    stepSegs.forEach((p, k) => p.setAttribute("stroke", k < sLit ? (S.steps >= goal ? T.acc : T.hud) : T.dim));
+    battLbl.textContent = S.batt + "%";
+    stepLbl.textContent = S.steps;
+  }
+
+  const WD = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
+  const MO = ["JAN","FEB","MAR","APR","MAY","JUN","JUL","AUG","SEP","OCT","NOV","DEC"];
+  function tick() {
+    const T = THEMES[theme], S = STATES[state], d = new Date();
+    const s = d.getSeconds();
+    timeTxt.textContent = String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+    secTxt.textContent = String(s).padStart(2, "0");
+    dateTxt.textContent = `${WD[d.getDay()]} · ${String(d.getDate()).padStart(2, "0")} ${MO[d.getMonth()]}`;
+    secTicks.forEach((ln, k) => {
+      const on = k <= s;
+      ln.setAttribute("stroke", k === s ? T.acc : (on ? T.hud : T.dim));
+    });
+    const box = [["TMP", "26.5°C"], ["VLT", S.charging ? "4.05V" : "3.92V"], ["TLT", "12°"]][Math.floor(s / 4) % 3];
+    tagTxt.textContent = box[0];
+    sensTxt.textContent = box[1];
+  }
+
+  let rot = 0, last = performance.now();
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  function frame(now) {
+    if (!reduce && scan) {
+      rot = (rot + (now - last) * 0.03) % 360;
+      scan.setAttribute("transform", `rotate(${rot.toFixed(2)} ${CX} ${CY})`);
+    }
+    const at = Math.floor(now / 132) % 20, dir = at < 10 ? 1 : -1, head = at < 10 ? at : 20 - at, T = THEMES[theme];
+    if (!reduce) scanSegs.forEach((r, k) => {
+      const behind = (head - k) * dir;
+      r.setAttribute("fill", behind === 0 ? T.acc : behind === 1 ? T.hud : behind === 2 ? T.hud2 : T.dim);
+    });
+    last = now;
+    requestAnimationFrame(frame);
+  }
+
+  // Controls
+  const themesEl = document.getElementById("themes"), statesEl = document.getElementById("states");
+  function renderButtons() {
+    themesEl.innerHTML = ""; statesEl.innerHTML = "";
+    for (const k in THEMES) {
+      const b = document.createElement("button");
+      b.id = "theme-" + k;
+      b.setAttribute("aria-pressed", k === theme);
+      b.innerHTML = `<span class="swatch" style="background:linear-gradient(90deg,${THEMES[k].hud},${THEMES[k].acc})"></span>${THEMES[k].name}`;
+      b.onclick = () => { theme = k; try { localStorage.setItem("sylkron-theme", k); } catch (e) {} renderButtons(); build(); };
+      themesEl.appendChild(b);
+    }
+    for (const k in STATES) {
+      const b = document.createElement("button");
+      b.id = "state-" + k;
+      b.setAttribute("aria-pressed", k === state);
+      b.textContent = STATES[k].name;
+      b.onclick = () => { state = k; renderButtons(); build(); };
+      statesEl.appendChild(b);
+    }
+  }
+
+  renderButtons();
+  build();
+  setInterval(tick, 250);
+  requestAnimationFrame(frame);
+})();
+</script>
+</html>
